@@ -788,6 +788,22 @@ check "it groups entries by rule, the most logged against first" "[ \"\$(printf 
 check "it shows a memory's firmness" "printf '%s\n' \"\$out\" | grep -qx 'feedback_firm (rule)'"
 check "costs refuses a window that is not a number of days" "! run a costs soon >/dev/null 2>&1"
 
+# --- purge ----------------------------------------------------------------------------------------
+
+# memo <file> <status lines>: a memory whose metadata ends with the given lines.
+memo() { printf -- '---\nname: %s\ndescription: d\nmetadata:\n  type: reference\n%b---\nbody\n' "$1" "$2" >"$a/hive/memory/$1.md"; }
+memo purge_old '  status: retired\n  retired: 2020-01-01\n'
+memo purge_quoted '  status: retired\n  retired: "2020-01-02"\n'
+memo purge_recent "  status: retired\n  retired: $today\n"
+memo purge_undated '  status: retired\n'
+memo purge_live '  retired: 2020-01-01\n'
+out=$(run a purge 2>&1)
+check "purge deletes the memories retired more than 30 days ago" "[ ! -e '$a/hive/memory/purge_old.md' ] && [ ! -e '$a/hive/memory/purge_quoted.md' ] && printf '%s' \"\$out\" | grep -q '^purged 2 memories retired before .*: purge_old, purge_quoted$'"
+check "purge keeps the recently retired, the undated and the live" "[ -e '$a/hive/memory/purge_recent.md' ] && [ -e '$a/hive/memory/purge_undated.md' ] && [ -e '$a/hive/memory/purge_live.md' ]"
+check "purge takes no arguments" "! run a purge now >/dev/null 2>&1"
+check "the tidy may run hive purge and hive cost" "grep 'tidy mode' '$tmp/stub.log' | grep -q 'Bash(hive purge)' && grep 'tidy mode' '$tmp/stub.log' | grep -q 'Bash(hive cost \\*)'"
+rm -f "$a"/hive/memory/purge_*.md
+
 # --- keep-alive -----------------------------------------------------------------------------------
 
 machine ka

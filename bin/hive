@@ -22,6 +22,7 @@
 #   hive cost <rule> <text>    log for the retro what following a rule cost, or why a default did
 #                               not fit; <rule> is a memory's name, instructions/<file> or skills/<name>
 #   hive costs [days]          what was logged in the last 30 (or [days]) days, on every machine
+#   hive purge                 delete the memories retired more than 30 days ago (each tidy)
 #   hive status                this hive against origin, its sources, the install, and the last error
 #   hive keepalive stop|prompt|end
 #                               hooks that keep an idle session's prompt cache warm (see keep-alive)
@@ -1793,8 +1794,8 @@ claim_tidy() {
 # Starts the headless session for <mode> (tidy or harvest) in the checkout, detached, with <detail>.
 # Never with permissions skipped (least privilege, in a sandbox or out of one):
 # dontAsk refuses, without asking, every tool the allowlist does not name. The allowlist is reading,
-# editing memory/ and decisions/ only, read-only git and gh, the harvest script, `hive index` and
-# `hive usage`.
+# editing memory/ and decisions/ only, read-only git and gh, the harvest script, `hive index`,
+# `hive usage`, `hive purge` and `hive cost`.
 spawn_tidy() {
     prompt="Run the consolidate-hive skill in $1 mode, unattended. The hive checkout is $hive. $2"
     turns="$core/skills/consolidate-hive/scripts/recent-turns.sh"
@@ -1809,7 +1810,8 @@ spawn_tidy() {
             "Bash(gh pr view *)" "Bash(gh issue view *)" "Bash(gh release list *)" \
             "Bash(sh $turns *)" "Bash(sh $linked_turns *)" "Bash($self index)" "Bash(hive index)" "Bash(date *)" \
             "Bash($self usage)" "Bash($self usage *)" "Bash(hive usage)" "Bash(hive usage *)" \
-            "Bash($self upgrade --pr)" "Bash(hive upgrade --pr)" \
+            "Bash($self upgrade --pr)" "Bash(hive upgrade --pr)" "Bash($self purge)" "Bash(hive purge)" \
+            "Bash($self cost *)" "Bash(hive cost *)" \
             </dev/null >>"$state/tidy.log" 2>&1 &
     )
     logline "started a $1 session: $2"
@@ -2118,6 +2120,31 @@ Hive-Session: ${CLAUDE_CODE_SESSION_ID:-none}" -- hive.lock
     printf -- '- Upgrade: %s (%s)\n' "$url" "$names"
 }
 
+# A tidy deletes the memories retired more than 30 days ago. Doing it here keeps `rm` and `git rm` off
+# the tidy's allowlist; the end of the turn commits the deletions. The `retired:` date decides, and a
+# retired memory without one stays.
+cmd_purge() {
+    [ $# -eq 0 ] || die "usage: hive purge"
+    python3 -I - "$hive/memory" <<'EOF'
+import datetime, glob, os, re, sys
+
+cutoff = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+gone = []
+for path in sorted(glob.glob(os.path.join(sys.argv[1], "*.md"))):
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        continue
+    front = lines[1:lines.index("---", 1)]
+    retired = any(re.match(r"^\s+status:\s*retired\s*$", l) for l in front)
+    date = next((m.group(1) for l in front if (m := re.match(r"^\s+retired:\s*\"?(\d{4}-\d{2}-\d{2})\"?\s*$", l))), None)
+    if retired and date and date < cutoff:
+        os.remove(path)
+        gone.append(os.path.basename(path)[:-3])
+print(f"purged {len(gone)} memories retired before {cutoff}" + (": " + ", ".join(gone) if gone else ""))
+EOF
+}
+
 cmd_usage() {
     case "${1:-30}" in ''|*[!0-9]*) die "usage: hive usage [days]" ;; esac
     scan_usage || say "could not read this machine's transcripts; reporting what is recorded"
@@ -2231,6 +2258,7 @@ case "$cmd" in
     usage) cmd_usage "$@" ;;
     cost) cmd_cost "$@" ;;
     costs) cmd_costs "$@" ;;
+    purge) cmd_purge "$@" ;;
     status) cmd_status ;;
     keepalive) cmd_keepalive "$@" ;;
     *) sed -n '2,27p' "$self" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;

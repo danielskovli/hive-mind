@@ -57,6 +57,7 @@ memory instructions, and also:
   about one machine.
 - **Metadata:** `date` (YYYY-MM-DD) and `verified` (how you know: ran it, read it, the user said so,
   inferred). Change them only when you re-checked the substance, not when you merely used the memory.
+  One `verified` per memory, and no keys of your own: where a check covers one section, say so in it.
 - **To forget one,** retire it instead of deleting it: add `status: retired`, `retired: <date>` and
   `why: <one line>` under `metadata`. The index drops it at once.
 - **Two versions.** When sessions on two machines changed a memory at the same time, the file holds both,
