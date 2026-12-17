@@ -55,7 +55,8 @@ renaming, retiring or deleting memories.
 
 To forget a memory, don't delete it: under `metadata`, add `status: retired`, `retired: <today>` and
 `why: <one line>`. The index leaves it out at once, and an edit another session makes at the same
-moment cannot bring it back by accident. A tidy deletes memories retired more than 30 days ago.
+moment cannot bring it back by accident. A tidy deletes memories retired more than 30 days ago, with
+`hive purge`.
 
 ## Tidy mode (automatic, unattended)
 
@@ -71,7 +72,7 @@ hive checkout, the working directory: no `cd … &&`, `git -C`, pipes or `;`, wh
    one, keeping what each learned. `git log -p -- <file>` shows which side is newer. Where they
    contradict and you cannot tell which is right from the code or the history, keep the newer one,
    and note the other under "For the retro".
-2. **Retired and stale.** Delete files retired more than 30 days ago. Retire memories whose substance
+2. **Retired and stale.** Delete files retired more than 30 days ago: run `hive purge`. Retire memories whose substance
    is now in the instructions, a skill or a repository's `AGENTS.md` (read them to check), memories
    that state a status GitHub can give back (the PR merged, the release is out: check with `gh`), and
    duplicates (merge into the better file first, keeping the why from both).
